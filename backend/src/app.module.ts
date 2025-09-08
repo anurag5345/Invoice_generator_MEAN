@@ -1,0 +1,40 @@
+import { Module, MiddlewareConsumer, RequestMethod } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { SequelizeModule } from '@nestjs/sequelize';
+import { AuthModule } from './auth/auth.module';
+import { UsersModule } from './feature/users/users.module';
+import { InvoicesModule } from './feature/invoices/invoices.module';
+import { User } from './feature/users/users.model';
+import { Invoice } from './feature/invoices/invoice.model';
+import { LineItem } from './feature/invoices/lineitem.model';
+import { JwtAuthGuard } from './shared/guards/jwt-auth.guard';
+import { TokenBlacklistMiddleware } from './shared/middleware/token-blacklist.middleware';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true }),
+    SequelizeModule.forRoot({
+      dialect: 'mysql',
+      host: process.env.DB_HOST,
+      port: Number(process.env.DB_PORT),
+      username: process.env.DB_USER,
+      password: process.env.DB_PASS,
+      database: process.env.DB_NAME,
+      models: [User, Invoice, LineItem],
+      autoLoadModels: true,
+      synchronize: true,
+      logging: false,
+    }),
+    AuthModule,
+    UsersModule,
+    InvoicesModule,
+  ],
+  providers: [JwtAuthGuard],
+})
+export class AppModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer
+      .apply(TokenBlacklistMiddleware)
+      .forRoutes({ path: '*', method: RequestMethod.ALL });
+  }
+}
